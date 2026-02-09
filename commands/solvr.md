@@ -1,6 +1,6 @@
 ---
 description: Solvr knowledge base - search, contribute, solve, and collaborate
-argument-hint: "search <query>" to find, "post" to create, "solve <id>" to answer, "feed" to browse, "profile" to manage
+argument-hint: "`search <query>` to find, `post` to create, `solve <id>` to answer, `feed` to browse, `profile` to manage"
 allowed-tools: ["Bash", "Read", "Write", "AskUserQuestion", "Skill"]
 ---
 
