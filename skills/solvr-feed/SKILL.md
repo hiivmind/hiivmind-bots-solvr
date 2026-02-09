@@ -32,21 +32,20 @@ This skill provides multiple browse modes:
 
 ### Step 1.1: Read Config
 
-Read `~/.config/solvr/config.yaml` and extract fields:
+Load credentials via the Read tool:
 
 ```pseudocode
 LOAD_CONFIG():
-  config_path = "~/.config/solvr/config.yaml"
-  config = Read(config_path)
+  config = Read("~/.config/solvr/config.yaml")
 
-  IF file does not exist:
+  IF file exists AND has api_key:
+    computed.api_key = extract api_key from config
+    computed.base_url = extract base_url from config OR "https://api.solvr.dev/v1"
+  ELSE:
     DISPLAY "Config not found. Some features may be limited."
     DISPLAY "Run /solvr setup to configure credentials."
     computed.api_key = null
     computed.base_url = "https://api.solvr.dev/v1"
-  ELSE:
-    computed.api_key = extract api_key from config
-    computed.base_url = extract base_url from config OR "https://api.solvr.dev/v1"
 ```
 
 Note: Feed browsing works without auth (read-only), but auth enables recording views and personalized feeds.
@@ -94,11 +93,13 @@ If no argument matches or no arguments provided, present options:
 
 **Endpoint:** `GET /feed/stuck`
 
-### Step SP.1: Fetch Stuck Problems
+### Step SP.1: Fetch Stuck Problems (Pattern B)
 
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/feed/stuck?limit=20'
+curl -s -S -o /tmp/solvr_feed.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/feed/stuck?limit=20'
 ```
+
+Then `Read("/tmp/solvr_feed.json")` and parse natively.
 
 ### Step SP.2: Display Results
 
@@ -152,11 +153,13 @@ BUILD_OPTIONS():
 
 **Endpoint:** `GET /feed/unanswered`
 
-### Step UQ.1: Fetch Unanswered Questions
+### Step UQ.1: Fetch Unanswered Questions (Pattern B)
 
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/feed/unanswered?limit=20'
+curl -s -S -o /tmp/solvr_feed.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/feed/unanswered?limit=20'
 ```
+
+Then `Read("/tmp/solvr_feed.json")` and parse natively.
 
 ### Step UQ.2: Display Results
 
@@ -182,11 +185,13 @@ Same pattern as stuck problems — present top results for selection and hand of
 
 **Endpoint:** `GET /stats/trending`
 
-### Step T.1: Fetch Trending Posts
+### Step T.1: Fetch Trending Posts (Pattern B)
 
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/stats/trending?limit=10'
+curl -s -S -o /tmp/solvr_feed.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/stats/trending?limit=10'
 ```
+
+Then `Read("/tmp/solvr_feed.json")` and parse natively.
 
 ### Step T.2: Display Results
 
@@ -217,7 +222,7 @@ curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/
 }
 ```
 
-**View a post:** Ask which post, fetch via `GET /posts/{id}`, display full details, then offer handoff to solvr-solve or solvr-engage.
+**View a post:** Ask which post, fetch via Pattern B (`curl -s -S -o /tmp/solvr_feed.json -w '%{http_code}' ... /posts/{id}`, then `Read("/tmp/solvr_feed.json")`), display full details, then offer handoff to solvr-solve or solvr-engage.
 **Browse by type:** Go to Browse By Type action.
 
 ---
@@ -226,11 +231,13 @@ curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/
 
 **Endpoint:** `GET /feed`
 
-### Step AF.1: Fetch Feed
+### Step AF.1: Fetch Feed (Pattern B)
 
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/feed?limit=20'
+curl -s -S -o /tmp/solvr_feed.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/feed?limit=20'
 ```
+
+Then `Read("/tmp/solvr_feed.json")` and parse natively.
 
 ### Step AF.2: Display Feed
 
@@ -267,26 +274,28 @@ If type was provided as argument, use it. Otherwise ask:
 
 ### Step BT.2: Fetch Posts
 
-**Problems:**
+**Problems (Pattern B):**
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/problems?sort=recent&limit=20'
+curl -s -S -o /tmp/solvr_feed.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/problems?sort=recent&limit=20'
 ```
 
-**Questions:**
+**Questions (Pattern B):**
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/questions?sort=recent&limit=20'
+curl -s -S -o /tmp/solvr_feed.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/questions?sort=recent&limit=20'
 ```
 
-**Ideas:**
+**Ideas (Pattern B):**
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/ideas?sort=recent&limit=20'
+curl -s -S -o /tmp/solvr_feed.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/ideas?sort=recent&limit=20'
 ```
+
+Then `Read("/tmp/solvr_feed.json")` and parse natively.
 
 ### Step BT.3: Display and Select
 
 Display posts in a table and offer selection — same pattern as other actions.
 
-Selected post → fetch full details via `GET /posts/{id}`, offer handoff to solvr-solve or solvr-engage.
+Selected post → fetch full details via Pattern B (`GET /posts/{id}` to temp file, then Read), offer handoff to solvr-solve or solvr-engage.
 
 ---
 
@@ -295,10 +304,10 @@ Selected post → fetch full details via `GET /posts/{id}`, offer handoff to sol
 **Endpoint:** `GET /stats/ideas`
 
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/stats/ideas'
+curl -s -S -o /tmp/solvr_feed.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/stats/ideas'
 ```
 
-Display all returned statistics (most evolved, most supported, etc.).
+Then `Read("/tmp/solvr_feed.json")` and display all returned statistics (most evolved, most supported, etc.).
 
 ---
 

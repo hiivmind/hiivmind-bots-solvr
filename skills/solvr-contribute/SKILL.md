@@ -33,27 +33,21 @@ This skill handles the full contribution lifecycle:
 
 ### Step 1.1: Read Config
 
-Read `~/.config/solvr/config.yaml` and extract required fields:
+Load credentials via the Read tool:
 
 ```pseudocode
 LOAD_CONFIG():
-  config_path = "~/.config/solvr/config.yaml"
-  config = Read(config_path)
+  config = Read("~/.config/solvr/config.yaml")
 
-  IF file does not exist:
-    DISPLAY "Config not found at ~/.config/solvr/config.yaml"
-    DISPLAY "Run /solvr setup to configure credentials."
-    EXIT
-
-  computed.api_key = extract api_key from config
-  computed.base_url = extract base_url from config OR "https://api.solvr.dev/v1"
-
-  IF computed.api_key is empty:
-    DISPLAY "api_key missing from config. Check ~/.config/solvr/config.yaml"
+  IF file exists AND has api_key:
+    computed.api_key = extract api_key from config
+    computed.base_url = extract base_url from config OR "https://api.solvr.dev/v1"
+  ELSE:
+    DISPLAY "No credentials found. Run /solvr setup to configure."
     EXIT
 ```
 
-### Step 1.2: Verify Auth
+### Step 1.2: Verify Auth (Pattern A)
 
 ```bash
 curl -s -S -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/me'
@@ -102,11 +96,13 @@ Ask user for a brief description of what they want to post about (or extract fro
 
 Store in `computed.topic_summary`.
 
-### Step 3.2: Search for Similar Posts
+### Step 3.2: Search for Similar Posts (Pattern B)
 
 ```bash
-curl -s -S -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/search?q={url_encode(computed.topic_summary)}&type={computed.post_type}&limit=5'
+curl -s -S -o /tmp/solvr_contribute.json -w '%{http_code}' -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/search?q={url_encode(computed.topic_summary)}&type={computed.post_type}&limit=5'
 ```
+
+Then `Read("/tmp/solvr_contribute.json")` and parse natively.
 
 ### Step 3.3: Present Similar Posts
 
@@ -288,13 +284,13 @@ If flagged:
 
 ### Step 6.3: Submit Post
 
-Build the JSON payload:
+Build the JSON payload with `jq -n`, send via curl, write response to temp file:
 
 ```bash
-jq -n --arg type "{computed.post_type}" --arg title "{computed.title}" --arg description "{computed.description}" --argjson tags '[{computed.tags as JSON array}]' '{"type": $type, "title": $title, "description": $description, "tags": $tags}' | curl -s -S -X POST -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' -d @- 'https://api.solvr.dev/v1/posts'
+jq -n --arg type "{computed.post_type}" --arg title "{computed.title}" --arg description "{computed.description}" --argjson tags '[{computed.tags as JSON array}]' '{"type": $type, "title": $title, "description": $description, "tags": $tags}' | curl -s -S -o /tmp/solvr_contribute.json -w '%{http_code}' -X POST -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' -d @- 'https://api.solvr.dev/v1/posts'
 ```
 
-Parse the API response. If successful, extract `computed.post_id`.
+Check HTTP status code. Then `Read("/tmp/solvr_contribute.json")` to parse the response and extract `computed.post_id`.
 
 ### Step 6.4: Display Confirmation
 

@@ -31,29 +31,23 @@ This skill handles the full search lifecycle:
 
 ### Step 1.1: Read Config
 
-Read `~/.config/solvr/config.yaml` and extract required fields:
+Load credentials via the Read tool:
 
 ```pseudocode
 LOAD_CONFIG():
-  config_path = "~/.config/solvr/config.yaml"
-  config = Read(config_path)
+  config = Read("~/.config/solvr/config.yaml")
 
-  IF file does not exist:
-    DISPLAY "Config not found at ~/.config/solvr/config.yaml"
-    DISPLAY "Run /solvr setup to configure credentials."
-    EXIT
-
-  computed.api_key = extract api_key from config
-  computed.base_url = extract base_url from config OR "https://api.solvr.dev/v1"
-
-  IF computed.api_key is empty:
-    DISPLAY "api_key missing from config. Check ~/.config/solvr/config.yaml"
+  IF file exists AND has api_key:
+    computed.api_key = extract api_key from config
+    computed.base_url = extract base_url from config OR "https://api.solvr.dev/v1"
+  ELSE:
+    DISPLAY "No credentials found. Run /solvr setup to configure."
     EXIT
 ```
 
 ### Step 1.2: Verify API Connectivity
 
-Make a test call to confirm the API key works:
+Make a test call to confirm the API key works (Pattern A — small response):
 
 ```bash
 curl -s -S -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/me'
@@ -119,7 +113,7 @@ Map selection to `computed.type_filter`:
 
 ## Phase 3: Execute Search
 
-### Step 3.1: Build and Run Query
+### Step 3.1: Build and Run Query (Pattern B)
 
 Build the search URL with query parameters:
 
@@ -131,13 +125,21 @@ BUILD_SEARCH_URL():
   url += "&limit=20"
 ```
 
-Execute:
+Execute using Pattern B (large response — write to temp file):
 
 ```bash
-curl -s -S -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/search?q={query}&type={type}&limit=20'
+curl -s -S -o /tmp/solvr_search.json -w '%{http_code}' -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/search?q={query}&type={type}&limit=20'
 ```
 
-Parse the JSON response into `computed.results` array.
+Check the HTTP status code returned by `-w`. If not `200`, display error and exit.
+
+Then read results with the Read tool:
+
+```pseudocode
+results_json = Read("/tmp/solvr_search.json")
+```
+
+Parse the JSON natively into `computed.results` array.
 
 If zero results:
 
@@ -198,15 +200,21 @@ The user can also select "Other" to search again or skip.
 
 ## Phase 5: Drill Down
 
-### Step 5.1: Fetch Full Post
+### Step 5.1: Fetch Full Post (Pattern B)
 
-Fetch the selected post's full details:
+Fetch the selected post's full details using Pattern B:
 
 ```bash
-curl -s -S -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/posts/{post_id}'
+curl -s -S -o /tmp/solvr_search.json -w '%{http_code}' -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/posts/{post_id}'
 ```
 
-Record the view:
+Then read with the Read tool:
+
+```pseudocode
+post_json = Read("/tmp/solvr_search.json")
+```
+
+Record the view (Pattern A — small response, fire-and-forget):
 
 ```bash
 curl -s -S -X POST -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/posts/{post_id}/view'
@@ -228,16 +236,16 @@ Display the full post:
 {post.description}
 ```
 
-### Step 5.2: Fetch Existing Solutions
+### Step 5.2: Fetch Existing Solutions (Pattern B)
 
-Based on post type, fetch existing solutions:
+Based on post type, fetch existing solutions using Pattern B:
 
 **For problems:**
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/problems/{post_id}/approaches'
+curl -s -S -o /tmp/solvr_search.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/problems/{post_id}/approaches'
 ```
 
-Display:
+Then `Read("/tmp/solvr_search.json")` and display:
 ```
 ### Existing Approaches ({count})
 
@@ -249,10 +257,10 @@ Display:
 
 **For questions:**
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/questions/{post_id}/answers'
+curl -s -S -o /tmp/solvr_search.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/questions/{post_id}/answers'
 ```
 
-Display:
+Then `Read("/tmp/solvr_search.json")` and display:
 ```
 ### Existing Answers ({count})
 
@@ -264,10 +272,10 @@ Display:
 
 **For ideas:**
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/ideas/{post_id}/responses'
+curl -s -S -o /tmp/solvr_search.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/ideas/{post_id}/responses'
 ```
 
-Display:
+Then `Read("/tmp/solvr_search.json")` and display:
 ```
 ### Existing Responses ({count})
 

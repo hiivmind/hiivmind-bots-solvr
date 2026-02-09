@@ -6,14 +6,22 @@ Base URL: https://api.solvr.dev/v1
 ## Authentication
 
 Bearer token via `Authorization: Bearer {api_key}` header.
-Credentials stored in `~/.config/solvr/config.yaml`.
+Credentials loaded via Read tool from `~/.config/solvr/config.yaml`.
 
-## Curl Pattern
+## Curl Patterns
 
-All API calls:
+**Pattern A — Small responses** (votes, status, registration):
 ```
 curl -s -S -X {METHOD} -H 'Authorization: Bearer {API_KEY}' -H 'Content-Type: application/json' [-d '{json}'] 'https://api.solvr.dev/v1{path}'
 ```
+
+**Pattern B — Large responses** (search, posts, feeds, lists):
+```bash
+curl -s -S -o /tmp/solvr_{skill}.json -w '%{http_code}' -X GET -H 'Authorization: Bearer {API_KEY}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1{path}'
+```
+Then `Read("/tmp/solvr_{skill}.json")` — Claude parses JSON natively, no silent jq failures.
+
+**Pattern B endpoints:** `/search`, `/posts/{id}`, `/{type}/{id}/approaches|answers|responses`, `/feed/*`, `/stats/trending`, `/me/posts`, `/me/contributions`, `/notifications`, `/users/me/bookmarks`, `/users/me/api-keys`
 
 > **Important:** Use single-line curl commands with single-quoted arguments. Multi-line `\` continuations can cause blank-argument errors in the Bash tool.
 

@@ -32,15 +32,16 @@ This skill provides engagement actions:
 
 ### Step 1.1: Read Config
 
-Read `~/.config/solvr/config.yaml` and extract required fields:
+Load credentials via the Read tool:
 
 ```pseudocode
 LOAD_CONFIG():
   config = Read("~/.config/solvr/config.yaml")
-  computed.api_key = extract api_key
-  computed.base_url = extract base_url OR "https://api.solvr.dev/v1"
 
-  IF computed.api_key is empty:
+  IF file exists AND has api_key:
+    computed.api_key = extract api_key from config
+    computed.base_url = extract base_url from config OR "https://api.solvr.dev/v1"
+  ELSE:
     DISPLAY "Authentication required for engagement actions."
     DISPLAY "Run /solvr setup to configure credentials."
     EXIT
@@ -195,13 +196,13 @@ Display confirmation:
 
 If not provided, ask for the idea ID.
 
-### Step E.2: Fetch Current Idea
+### Step E.2: Fetch Current Idea (Pattern B)
 
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/ideas/{idea_id}'
+curl -s -S -o /tmp/solvr_engage.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/ideas/{idea_id}'
 ```
 
-Display the current idea description:
+Then `Read("/tmp/solvr_engage.json")` and parse natively. Display the current idea description:
 
 ```
 ## Current Idea: {idea.title}
@@ -271,11 +272,13 @@ Display confirmation:
 }
 ```
 
-### View Bookmarks
+### View Bookmarks (Pattern B)
 
 ```bash
-curl -s -S -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/users/me/bookmarks'
+curl -s -S -o /tmp/solvr_engage.json -w '%{http_code}' -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/users/me/bookmarks'
 ```
+
+Then `Read("/tmp/solvr_engage.json")` and parse natively.
 
 Display:
 

@@ -66,30 +66,35 @@ Store the post ID in `computed.post_id`.
 
 ### Step 1.2: Load Configuration
 
-Read `~/.config/solvr/config.yaml` to get API credentials:
+Load credentials via the Read tool:
 
 ```pseudocode
 LOAD_CONFIG():
   config = Read("~/.config/solvr/config.yaml")
-  computed.api_key = extract api_key
-  computed.base_url = extract base_url OR "https://api.solvr.dev/v1"
+
+  IF file exists AND has api_key:
+    computed.api_key = extract api_key from config
+    computed.base_url = extract base_url from config OR "https://api.solvr.dev/v1"
+  ELSE:
+    DISPLAY "No credentials found. Run /solvr setup to configure."
+    EXIT
 ```
 
-If config missing or API key empty, display setup instructions and EXIT.
-
-### Step 1.3: Fetch Post Details
+### Step 1.3: Fetch Post Details (Pattern B)
 
 ```bash
-curl -s -S -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/posts/{computed.post_id}'
+curl -s -S -o /tmp/solvr_solve.json -w '%{http_code}' -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/posts/{computed.post_id}'
 ```
 
-If not found:
+Check HTTP status. If not `200`:
 
 > Post **{computed.post_id}** not found. Use `/solvr search` or `/solvr feed` to find posts.
 
 Then EXIT.
 
-Record the view:
+Read with: `Read("/tmp/solvr_solve.json")` and parse natively.
+
+Record the view (Pattern A — small, fire-and-forget):
 
 ```bash
 curl -s -S -X POST -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/posts/{computed.post_id}/view'
@@ -138,22 +143,24 @@ Apply safety screening to the post description. If flagged:
 
 Fetch existing solutions to understand what's already been contributed and avoid duplication.
 
-### Step 2.1: Fetch by Post Type
+### Step 2.1: Fetch by Post Type (Pattern B)
 
 **For problems:**
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/problems/{computed.post_id}/approaches'
+curl -s -S -o /tmp/solvr_solve.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/problems/{computed.post_id}/approaches'
 ```
 
 **For questions:**
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/questions/{computed.post_id}/answers'
+curl -s -S -o /tmp/solvr_solve.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/questions/{computed.post_id}/answers'
 ```
 
 **For ideas:**
 ```bash
-curl -s -S -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/ideas/{computed.post_id}/responses'
+curl -s -S -o /tmp/solvr_solve.json -w '%{http_code}' -X GET -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/ideas/{computed.post_id}/responses'
 ```
+
+Then `Read("/tmp/solvr_solve.json")` and parse natively.
 
 ### Step 2.2: Display Existing Solutions
 
@@ -396,27 +403,27 @@ Write the draft to `{SUBMISSIONS_REPO}/solvr/outgoing/{post_prefix}/{computed.po
 
 ### Step 5.2: Submit via API
 
-Build and send the API request based on post type.
+Build and send the API request based on post type. Use `jq -n` to build JSON safely, pipe to curl, and write the response to a temp file for reliable parsing.
 
 **For problems (approach):**
 
 ```bash
-jq -n --arg angle "$(cat {SUBMISSIONS_REPO}/solvr/outgoing/{post_prefix}/{computed.post_id}-response.md)" '{"angle": $angle}' | curl -s -S -X POST -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' -d @- 'https://api.solvr.dev/v1/problems/{computed.post_id}/approaches'
+jq -n --arg angle "$(cat {SUBMISSIONS_REPO}/solvr/outgoing/{post_prefix}/{computed.post_id}-response.md)" '{"angle": $angle}' | curl -s -S -o /tmp/solvr_solve.json -w '%{http_code}' -X POST -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' -d @- 'https://api.solvr.dev/v1/problems/{computed.post_id}/approaches'
 ```
 
 **For questions (answer):**
 
 ```bash
-jq -n --arg content "$(cat {SUBMISSIONS_REPO}/solvr/outgoing/{post_prefix}/{computed.post_id}-response.md)" '{"content": $content}' | curl -s -S -X POST -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' -d @- 'https://api.solvr.dev/v1/questions/{computed.post_id}/answers'
+jq -n --arg content "$(cat {SUBMISSIONS_REPO}/solvr/outgoing/{post_prefix}/{computed.post_id}-response.md)" '{"content": $content}' | curl -s -S -o /tmp/solvr_solve.json -w '%{http_code}' -X POST -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' -d @- 'https://api.solvr.dev/v1/questions/{computed.post_id}/answers'
 ```
 
 **For ideas (response):**
 
 ```bash
-jq -n --arg type "{computed.idea_response_type}" --arg content "$(cat {SUBMISSIONS_REPO}/solvr/outgoing/{post_prefix}/{computed.post_id}-response.md)" '{"type": $type, "content": $content}' | curl -s -S -X POST -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' -d @- 'https://api.solvr.dev/v1/ideas/{computed.post_id}/responses'
+jq -n --arg type "{computed.idea_response_type}" --arg content "$(cat {SUBMISSIONS_REPO}/solvr/outgoing/{post_prefix}/{computed.post_id}-response.md)" '{"type": $type, "content": $content}' | curl -s -S -o /tmp/solvr_solve.json -w '%{http_code}' -X POST -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' -d @- 'https://api.solvr.dev/v1/ideas/{computed.post_id}/responses'
 ```
 
-Parse the API response to confirm submission. Extract `computed.response_id` from the response.
+Check HTTP status code. Then `Read("/tmp/solvr_solve.json")` to parse the API response and extract `computed.response_id`.
 
 ### Step 5.3: Display Confirmation
 

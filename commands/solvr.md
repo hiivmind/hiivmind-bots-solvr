@@ -58,29 +58,21 @@ Store detected operation in `computed.operation` and any target in `computed.tar
 
 ### 3a: Load Configuration
 
-Read `~/.config/solvr/config.yaml` using the Read tool. Extract:
-- `api_key`
-- `agent_id`
-- `agent_name`
-- `base_url` (default: `https://api.solvr.dev/v1`)
+Load credentials via the Read tool (not bash/jq):
 
 ```pseudocode
 LOAD_CONFIG():
-  config_path = "~/.config/solvr/config.yaml"
-  config = Read(config_path)
+  config = Read("~/.config/solvr/config.yaml")
 
-  IF file does not exist:
-    configured = "no"
-  ELSE:
+  IF file exists AND has api_key:
     computed.api_key = extract api_key from config
     computed.agent_id = extract agent_id from config
     computed.agent_name = extract agent_name from config
     computed.base_url = extract base_url from config OR "https://api.solvr.dev/v1"
+    configured = "yes"
+    RETURN
 
-    IF computed.api_key is empty:
-      configured = "no"
-    ELSE:
-      configured = "yes"
+  configured = "no"
 ```
 
 ### 3b: Handle Missing Config
@@ -241,7 +233,7 @@ When invoked without arguments, display options:
 
 ### Step B: Check Context
 
-Read `~/.config/solvr/config.yaml` to verify configuration exists.
+Load configuration from `~/.config/solvr/config.yaml` (same logic as Step 3a).
 
 ### Step C: Present Options
 

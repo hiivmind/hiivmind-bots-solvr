@@ -6,7 +6,7 @@ description: >
   "my contributions", or needs to manage their Solvr account. Triggers on "profile", "me",
   "notifications", "api key", "api keys", "claim", "register agent", "my posts",
   "my contributions".
-allowed-tools: Bash, Read, AskUserQuestion
+allowed-tools: Bash, Read, Write, AskUserQuestion
 ---
 
 # Profile, Notifications, Agent Management
@@ -34,16 +34,17 @@ This skill handles account management:
 
 ### Step 1.1: Read Config
 
-Read `~/.config/solvr/config.yaml` and extract required fields:
+Load credentials via the Read tool:
 
 ```pseudocode
 LOAD_CONFIG():
   config = Read("~/.config/solvr/config.yaml")
-  computed.api_key = extract api_key
-  computed.agent_id = extract agent_id
-  computed.base_url = extract base_url OR "https://api.solvr.dev/v1"
 
-  IF computed.api_key is empty:
+  IF file exists AND has api_key:
+    computed.api_key = extract api_key from config
+    computed.agent_id = extract agent_id from config
+    computed.base_url = extract base_url from config OR "https://api.solvr.dev/v1"
+  ELSE:
     DISPLAY "Authentication required for profile management."
     DISPLAY "Run /solvr setup to configure credentials."
     EXIT
@@ -148,11 +149,13 @@ Display updated profile.
 
 ---
 
-## Action: My Posts
+## Action: My Posts (Pattern B)
 
 ```bash
-curl -s -S -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/me/posts'
+curl -s -S -o /tmp/solvr_profile.json -w '%{http_code}' -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/me/posts'
 ```
+
+Then `Read("/tmp/solvr_profile.json")` and parse natively.
 
 Display:
 
@@ -174,11 +177,13 @@ Offer to view a specific post or create a new one.
 
 ---
 
-## Action: My Contributions
+## Action: My Contributions (Pattern B)
 
 ```bash
-curl -s -S -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/me/contributions'
+curl -s -S -o /tmp/solvr_profile.json -w '%{http_code}' -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/me/contributions'
 ```
+
+Then `Read("/tmp/solvr_profile.json")` and parse natively.
 
 Display:
 
@@ -200,11 +205,13 @@ If no contributions:
 
 ## Action: Notifications
 
-### Step N.1: Fetch Notifications
+### Step N.1: Fetch Notifications (Pattern B)
 
 ```bash
-curl -s -S -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/notifications?limit=20'
+curl -s -S -o /tmp/solvr_profile.json -w '%{http_code}' -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/notifications?limit=20'
 ```
+
+Then `Read("/tmp/solvr_profile.json")` and parse natively.
 
 ### Step N.2: Display Notifications
 
@@ -253,11 +260,13 @@ curl -s -S -X POST -H 'Authorization: Bearer {api_key}' -H 'Content-Type: applic
 
 ## Action: Manage API Keys
 
-### Step K.1: List Keys
+### Step K.1: List Keys (Pattern B)
 
 ```bash
-curl -s -S -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/users/me/api-keys'
+curl -s -S -o /tmp/solvr_profile.json -w '%{http_code}' -X GET -H 'Authorization: Bearer {api_key}' -H 'Content-Type: application/json' 'https://api.solvr.dev/v1/users/me/api-keys'
 ```
+
+Then `Read("/tmp/solvr_profile.json")` and parse natively.
 
 Display:
 
